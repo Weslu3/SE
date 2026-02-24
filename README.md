@@ -7,15 +7,16 @@ This repository contains the backend logic for managing camera equipment rentals
 * **Dual-Table Normalization**: A single API call handles data insertion into both the `transactions` (header) and `transaction_items` (line items) tables.
 * **Automated Cost Calculation**: The backend automatically fetches the `unit_cost` from the equipment table and calculates the `total_cost` based on the rental duration.
 * **Dashboard Summary**: A unified `GET` endpoint that performs a 4-way SQL JOIN to display customer names and equipment models in a single view.
-
-## Known Exclusions
-* **Authentication Middleware**: The `verifyToken` middleware is currently bypassed in `transactionRoutes.js` to allow for direct API testing via Postman.
-* **Equipment Management**: This module focuses purely on transactions; adding or editing the equipment list is handled by a separate administrative module.
+* **Log-in and Sign-up**
+* **Audit Trail**:Automated Audit trail for whoever has the account signed in.
 
 ## Needs to Be changed
-* **Dashcboard Summary**: in the models transaction.js the query is not finished it is only temporary for testing
+* **SQL QUERIES**: Some sql quiries needs to be changed based on sa front end
 
 ## Testing with Postman
 1. Run the server: `npm run dev`.
-2. Use `POST /api/transactions/add` to create a new rental.
+2. sign up if there is no user already in `http://localhost:3000/api/auth/signup`
+3. log in `http://localhost:3000/api/auth/login`
+4. Get token from postman result
+2. Use `POST /api/transactions/add` to create a new rental but first add the bearer token in the auth tab in postman.
 3. Use `GET /api/transactions/summary` to view the dashboard data.

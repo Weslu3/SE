@@ -1,18 +1,25 @@
 const jwt = require('jsonwebtoken');
 
 const verifyToken = (req, res, next) => {
-    const token = req.headers['authorization'];
+    // 1. Get the token from the header
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1]; // Format is "Bearer <token>"
 
     if (!token) {
-        return res.status(403).json({ message: "No token provided" });
+        return res.status(403).json({ error: "Access denied. Please log in." });
     }
 
     try {
-        const decoded = jwt.verify(token.split(' ')[1], process.env.JWT_SECRET);
-        req.user = decoded;
-        next(); // Move to the next step (the route handler)
-    } catch (err) {
-        return res.status(401).json({ message: "Unauthorized access" });
+        // 2. Decrypt the token
+        const verified = jwt.verify(token, process.env.JWT_SECRET);
+        
+        // 3. Attach the decrypted user data to the request!
+        req.user = verified; 
+        
+        // 4. Let them pass to the transaction route
+        next(); 
+    } catch (error) {
+        res.status(401).json({ error: "Invalid or expired token." });
     }
 };
 

@@ -2,24 +2,42 @@ const express = require('express');
 const router = express.Router();
 const Transaction = require('../models/Transaction');
 const TransactionItem = require('../models/TransactionItems');
+const verifyToken = require('../middleware/auth'); 
 
-router.post('/add', async (req, res) => {
+router.post('/add', verifyToken, async (req, res) => { 
     try {
-        const { customer_id, start_date, end_date, payment_method, equipment_id, add_ons } = req.body;
+        const { 
+            customer_id, 
+            start_date, 
+            end_date, 
+            payment_method, 
+            equipment_id, 
+            add_ons,
+            payment_status = 'Paid', 
+            security_deposit = 0,
+            balance = 0
+            
+        } = req.body;
 
-        // Helper to ensure walang kulang sa pagsend sa DB
-        if (!customer_id || !start_date || !end_date || !equipment_id) {
-            return res.status(400).json({ error: "Required fields are missing." });
+        
+        if (!customer_id || !equipment_id || !start_date || !end_date || !payment_method) {
+            return res.status(400).json({ error: "Missing required fields." });
         }
 
-        // Step 1: Makes The header
-        const transactionId = await Transaction.create({ // Gets transaction ID sa TransactionItems.routes
-            customer_id, //Auto Incremented
+        
+        const created_by = req.user.userId;
+
+        
+        const transactionId = await Transaction.create({
+            customer_id,
             payment_method,
-            payment_status: 'Paid'
+            payment_status,
+            security_deposit,
+            balance,
+            created_by 
         });
 
-        // Step 2: Create Transaction Item
+        
         const itemId = await TransactionItem.add({
             transaction_id: transactionId,
             equipment_id,
@@ -28,13 +46,21 @@ router.post('/add', async (req, res) => {
             add_ons
         });
 
-        res.status(201).json({ message: "Successfully saved to both tables!", transactionId, itemId });
+        res.status(201).json({ 
+            message: "Success! Rental recorded.", 
+            transactionId, 
+            itemId 
+        });
+
     } catch (error) {
+        console.error("API Error:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
-// Summary for displaying
-router.get('/summary', async (req, res) => {
+
+
+// Summary for displaying 
+router.get('/summary', verifyToken, async (req, res) => { 
     try {
         const data = await Transaction.getDashboardSummary();
         res.json(data);

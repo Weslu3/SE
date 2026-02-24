@@ -1,6 +1,6 @@
 const db = require('../config/database');
 
-// Helper to generate a 13-character case-sensitive alphanumeric ID
+// Your 13-character randomizer
 const generateTransactionId = () => {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     let result = '';
@@ -11,51 +11,49 @@ const generateTransactionId = () => {
 };
 
 const Transaction = {
+    // --- 1. CREATE TRANSACTION (Now with Audit Trail) ---
     create: async (data) => {
         const { 
+            customer_id, payment_method, payment_status, 
+            security_deposit = 0, balance = 0, created_by // <-- Added created_by
+        } = data;
+        
+        const customId = generateTransactionId(); 
+
+        const query = `
+            INSERT INTO transactions 
+            (transaction_id, customer_id, transaction_date, payment_method, payment_status, security_deposit, balance, created_by)
+            VALUES (?, ?, NOW(), ?, ?, ?, ?, ?)`;
+
+        await db.execute(query, [
+            customId, 
             customer_id, 
             payment_method, 
             payment_status, 
-            security_deposit = 0, 
-            balance = 0 
-        } = data;
-
-        // Generate the custom ID first
-        const customId = generateTransactionId();
-
-        // SQL matches your schema columns exactly
-        const query = `
-            INSERT INTO transactions 
-            (transaction_id, customer_id, transaction_date, payment_method, payment_status, security_deposit, balance)
-            VALUES (?, ?, NOW(), ?, ?, ?, ?)`;
-
-        // We provide 7 values for the 7 columns
-        await db.execute(query, [
-            customId,        // 1 (transaction_id)
-            customer_id,     // 2
-            payment_method,  // 3
-            payment_status,  // 4
-            security_deposit,// 5
-            balance          // 6
+            security_deposit, 
+            balance,
+            created_by // <-- Saving the Maker's ID
         ]);
 
-        return customId; // Return the generated string so the next table can use it
+        return customId;
     },
 
-    // Fetches joined data for your Dashboard Summary
+    // --- 2. DASHBOARD SUMMARY (Now fetching the Maker's Name) ---
     getDashboardSummary: async () => {
         const query = `
             SELECT 
                 t.transaction_id,
                 t.transaction_date,
-                c.full_name,
+                c.full_name AS customer_name,
                 e.model AS equipment_model,
                 ti.total_cost,
-                t.payment_status
+                t.payment_status,
+                u.username AS processed_by -- <-- The Audit Trail name
             FROM transactions t
             JOIN customers c ON t.customer_id = c.customer_id
             JOIN transaction_items ti ON t.transaction_id = ti.transaction_id
-            JOIN equipment e ON ti.equipment_id = e.unit_id`;
+            JOIN equipment e ON ti.equipment_id = e.unit_id
+            LEFT JOIN users u ON t.created_by = u.user_id`; // <-- Joining the users table
 
         const [rows] = await db.execute(query);
         return rows;
